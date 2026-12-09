@@ -1,0 +1,728 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>PayChase — Payment Recovery Agent (Demo Prototype)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#f2f3f4;
+    --surface:#ffffff;
+    --surface-2:#eceef0;
+    --ink:#1e2226;
+    --ink-2:#4a525a;
+    --ink-3:#7a838d;
+    --line:#d9dde1;
+    --green:#356a92;
+    --green-deep:#23435e;
+    --green-soft:#d8e5ef;
+    --amber:#8a6d2b;
+    --amber-soft:#f3ecd8;
+    --red:#a84a42;
+    --red-soft:#f3e4e1;
+    --blue:#356a92;
+    --blue-soft:#d8e5ef;
+    --chat-bg:#e6e8ea;
+    --chat-in:#ffffff;
+    --chat-out:#c4d7e6;
+    --shadow:0 10px 30px rgba(30,34,38,.07);
+    --radius:14px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#17191b;
+      --surface:#232628;
+      --surface-2:#2d3033;
+      --ink:#eceef0;
+      --ink-2:#b0b7bd;
+      --ink-3:#868f98;
+      --line:#3a3e42;
+      --green:#6998bb;
+      --green-deep:#356282;
+      --green-soft:#21394c;
+      --amber:#c2a15a;
+      --amber-soft:#38311e;
+      --red:#d18a82;
+      --red-soft:#3d2724;
+      --blue:#6998bb;
+      --blue-soft:#21394c;
+      --chat-bg:#121416;
+      --chat-in:#26292c;
+      --chat-out:#21394c;
+      --shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    font-size:15.5px;line-height:1.55;
+  }
+  button{font:inherit;cursor:pointer;min-height:40px}
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 20px 56px}
+  h1,h2,h3{font-family:"Archivo",system-ui,sans-serif;line-height:1.15;margin:0}
+  .mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+
+  /* ---------- Hero ---------- */
+  .hero{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-end;justify-content:space-between;margin-bottom:8px}
+  .brand{display:flex;align-items:center;gap:14px}
+  .brand-mark{
+    width:52px;height:52px;border-radius:14px;background:var(--green);color:#fff;
+    display:flex;align-items:center;justify-content:center;flex:none;
+  }
+  .brand-mark svg{width:30px;height:30px}
+  .hero h1{font-size:clamp(30px,4.5vw,44px);font-weight:800;letter-spacing:-.02em}
+  .hero h1 .ai{color:var(--green)}
+  .tagline{color:var(--ink-2);font-size:17px;margin-top:4px;max-width:560px}
+  .demo-badge{
+    display:inline-flex;align-items:center;gap:8px;background:var(--amber-soft);color:var(--amber);
+    border:1px solid var(--amber);border-radius:999px;padding:7px 14px;font-weight:600;font-size:13.5px;
+  }
+  .demo-badge .dot{width:8px;height:8px;border-radius:50%;background:var(--amber);animation:pulse 1.6s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  @media (prefers-reduced-motion: reduce){.demo-badge .dot{animation:none}}
+  .pitch{
+    margin-top:18px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    padding:16px 20px;box-shadow:var(--shadow);
+    display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center;
+  }
+  .pitch p{margin:0;font-size:16px}
+  .pitch strong{color:var(--green-deep)}
+  @media (prefers-color-scheme: dark){.pitch strong{color:var(--green)}}
+
+  /* ---------- KPI strip ---------- */
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:22px 0}
+  .kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px}
+  .kpi .label{font-size:12.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+  .kpi .value{font-family:"Archivo",sans-serif;font-size:clamp(22px,3vw,30px);font-weight:700;margin-top:4px}
+  .kpi .sub{font-size:13px;color:var(--ink-2);margin-top:2px}
+  .kpi .value.green{color:var(--green)}
+  .kpi .value.red{color:var(--red)}
+  @media (max-width:760px){.kpis{grid-template-columns:1fr 1fr}}
+
+  /* ---------- Main grid ---------- */
+  .grid{display:grid;grid-template-columns:1.55fr 1fr;gap:20px;align-items:start}
+  @media (max-width:920px){.grid{grid-template-columns:1fr}}
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);min-width:0}
+  .grid > *, .two-col > *{min-width:0}
+  .panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px 10px}
+  .panel-head h2{font-size:19px;font-weight:700}
+  .panel-head .note{font-size:12.5px;color:var(--ink-3)}
+
+  /* ---------- Invoice table ---------- */
+  .table-scroll{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;min-width:520px}
+  th,td{padding:11px 14px;text-align:left;vertical-align:middle}
+  th{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);border-bottom:1px solid var(--line);font-weight:600}
+  td{border-bottom:1px solid var(--line)}
+  tbody tr{transition:background .15s}
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr.clickable{cursor:pointer}
+  tbody tr.clickable:hover{background:var(--surface-2)}
+  tbody tr.selected{background:var(--green-soft)}
+  tbody tr.paid-row{opacity:.62}
+  .cust{font-weight:600}
+  .inv-no{font-size:12.5px;color:var(--ink-3)}
+  .amt{font-family:"IBM Plex Mono",monospace;font-weight:600;white-space:nowrap}
+  .due{font-size:13.5px;color:var(--ink-2);white-space:nowrap}
+  .chip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;border-radius:999px;padding:4px 11px;white-space:nowrap}
+  .chip::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+  .chip.due-soon{background:var(--blue-soft);color:var(--blue)}
+  .chip.overdue{background:var(--red-soft);color:var(--red)}
+  .chip.promised{background:var(--amber-soft);color:var(--amber)}
+  .chip.paid{background:var(--green-soft);color:var(--green)}
+  .chip.escalated{background:var(--red);color:#fff}
+  .chip.escalated::before{background:#fff}
+
+  /* ---------- Phone / chat ---------- */
+  .phone-panel{padding:0;overflow:hidden}
+  .phone-head{background:var(--green-deep);color:#fff;padding:14px 18px;display:flex;align-items:center;gap:12px}
+  .avatar{width:40px;height:40px;border-radius:50%;background:#fff;color:var(--green-deep);display:flex;align-items:center;justify-content:center;font-family:"Archivo",sans-serif;font-weight:800;font-size:15px;flex:none}
+  .phone-head .who{font-weight:700;font-size:15.5px;line-height:1.25}
+  .phone-head .status{font-size:12.5px;opacity:.85}
+  .chat{
+    background:var(--chat-bg);height:430px;overflow-y:auto;padding:16px 14px;
+    display:flex;flex-direction:column;gap:8px;scroll-behavior:smooth;
+  }
+  .day-tag{align-self:center;background:var(--surface);color:var(--ink-2);font-size:11.5px;font-weight:600;border-radius:8px;padding:3px 10px;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+  .msg{max-width:82%;padding:9px 12px 6px;border-radius:10px;font-size:14.5px;line-height:1.45;box-shadow:0 1px 1.5px rgba(0,0,0,.13);animation:pop .25s ease}
+  @keyframes pop{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion: reduce){.msg{animation:none}.chat{scroll-behavior:auto}}
+  .msg.agent{align-self:flex-start;background:var(--chat-in);border-top-left-radius:2px}
+  .msg.cust{align-self:flex-end;background:var(--chat-out);border-top-right-radius:2px}
+  .msg .time{display:block;text-align:right;font-size:11px;color:var(--ink-3);margin-top:3px}
+  .msg .ticks{color:#48779c}
+  .msg.system{align-self:center;background:var(--amber-soft);color:var(--ink);font-size:13px;text-align:center;max-width:92%}
+  .receipt{
+    background:var(--surface-2);border:1px dashed var(--ink-3);border-radius:8px;padding:10px 12px;margin-top:2px;font-size:13px;
+  }
+  .receipt .r-head{font-weight:700;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2);margin-bottom:6px}
+  .receipt table{width:100%;min-width:0;border-collapse:collapse}
+  .receipt td{border:none;padding:1.5px 8px 1.5px 0;font-size:13px;overflow-wrap:anywhere;vertical-align:top}
+  .receipt td:last-child{font-family:"IBM Plex Mono",monospace;font-weight:600}
+  .verify-box{background:var(--green-soft);border-radius:8px;padding:10px 12px;margin-top:8px;font-size:13.5px}
+  .verify-box div{display:flex;gap:8px;align-items:baseline;padding:1.5px 0}
+  .verify-box .ok{color:var(--green);font-weight:700}
+  .typing{align-self:flex-start;background:var(--chat-in);border-radius:10px;padding:12px 14px;display:none;gap:5px;box-shadow:0 1px 1.5px rgba(0,0,0,.13)}
+  .typing span{width:7px;height:7px;border-radius:50%;background:var(--ink-3);animation:blink 1.2s infinite}
+  .typing span:nth-child(2){animation-delay:.2s}.typing span:nth-child(3){animation-delay:.4s}
+  @keyframes blink{0%,80%,100%{opacity:.3}40%{opacity:1}}
+  .chat-controls{padding:14px 16px 16px;border-top:1px solid var(--line);background:var(--surface)}
+  .chat-controls .lbl{font-size:12.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3);margin-bottom:9px}
+  .btn-row{display:flex;flex-wrap:wrap;gap:8px}
+  .btn{
+    border:1px solid var(--line);background:var(--surface-2);color:var(--ink);
+    border-radius:999px;padding:9px 16px;font-weight:600;font-size:14px;min-height:42px;
+  }
+  .btn:hover{border-color:var(--green);color:var(--green-deep)}
+  @media (prefers-color-scheme: dark){.btn:hover{color:var(--green)}}
+  .btn.primary{background:var(--green);border-color:var(--green);color:#fff}
+  .btn.primary:hover{background:var(--green-deep);color:#fff}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn.ghost{background:transparent}
+
+  /* ---------- Pipeline ---------- */
+  .section{margin-top:34px}
+  .section > h2{font-size:23px;font-weight:800;letter-spacing:-.01em}
+  .section > .lede{color:var(--ink-2);margin:6px 0 16px;max-width:640px}
+  .agents{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  @media (max-width:920px){.agents{grid-template-columns:1fr 1fr}}
+  @media (max-width:520px){.agents{grid-template-columns:1fr}}
+  .agent-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+  .agent-card .num{
+    width:34px;height:34px;border-radius:10px;background:var(--green-soft);color:var(--green);
+    font-family:"Archivo",sans-serif;font-weight:800;display:flex;align-items:center;justify-content:center;margin-bottom:10px;
+  }
+  .agent-card h3{font-size:16.5px;font-weight:700;margin-bottom:6px}
+  .agent-card p{margin:0;font-size:14px;color:var(--ink-2)}
+  .agent-card .src{margin-top:10px;font-size:12.5px;color:var(--ink-3);font-family:"IBM Plex Mono",monospace}
+
+  /* ---------- Timeline + log ---------- */
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  @media (max-width:920px){.two-col{grid-template-columns:1fr}}
+  .timeline{list-style:none;margin:0;padding:6px 20px 18px}
+  .timeline li{display:flex;gap:14px;padding:10px 0;border-bottom:1px dashed var(--line)}
+  .timeline li:last-child{border-bottom:none}
+  .t-day{font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:13px;background:var(--surface-2);border-radius:8px;padding:4px 9px;height:fit-content;white-space:nowrap}
+  .timeline .t-body strong{display:block;font-size:14.5px}
+  .timeline .t-body span{font-size:13.5px;color:var(--ink-2)}
+  .log{list-style:none;margin:0;padding:8px 20px 16px;font-size:14px}
+  .log li{display:flex;gap:11px;padding:8px 0;border-bottom:1px dashed var(--line);align-items:baseline}
+  .log li:last-child{border-bottom:none}
+  .log .lt{font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--ink-3);white-space:nowrap}
+  .log .tag{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-radius:5px;padding:2px 7px;white-space:nowrap}
+  .tag.send{background:var(--blue-soft);color:var(--blue)}
+  .tag.reply{background:var(--surface-2);color:var(--ink-2)}
+  .tag.verify{background:var(--green-soft);color:var(--green)}
+  .tag.esc{background:var(--red-soft);color:var(--red)}
+  .tag.note{background:var(--amber-soft);color:var(--amber)}
+  .log-empty{color:var(--ink-3);font-size:14px;padding:6px 0 10px}
+
+  /* ---------- Impact ---------- */
+  .impact{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  @media (max-width:760px){.impact{grid-template-columns:1fr}}
+  .impact .card{background:var(--green-deep);color:#fff;border-radius:var(--radius);padding:20px}
+  .impact .big{font-family:"Archivo",sans-serif;font-size:30px;font-weight:800}
+  .impact p{margin:4px 0 0;font-size:14px;opacity:.92}
+  .price-note{
+    margin-top:14px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    padding:16px 20px;display:flex;flex-wrap:wrap;gap:8px 26px;align-items:center;justify-content:space-between;
+  }
+  .price-note .p{font-family:"Archivo",sans-serif;font-weight:700;font-size:17px}
+  .price-note .p span{color:var(--green)}
+  .price-note .trial{font-weight:600;color:var(--amber)}
+  footer{margin-top:36px;color:var(--ink-3);font-size:13px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HERO -->
+  <div class="hero">
+    <div>
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/><path d="M9 9.5c.5 2.5 3 5 5.5 5.5l1-1.5 2.5 1c-.5 1.5-1.5 2-3 1.5C10 14 9 10 10.5 8.5c.5-.5 1-.5 1.5 0l1 2L9 9.5z" fill="currentColor" stroke="none"/></svg>
+        </div>
+        <h1>Pay<span class="ai">Chase</span></h1>
+      </div>
+      <p class="tagline">Payment Recovery Agent for distributors, wholesalers &amp; SMEs — your money, recovered on time, without you making a single follow-up call.</p>
+    </div>
+    <div class="demo-badge"><span class="dot"></span> Demo prototype · sample data</div>
+  </div>
+
+  <div class="pitch">
+    <p>💬 <strong>The pitch:</strong> “Sir, your money is not lost in sales — it’s stuck in follow-ups.”</p>
+    <p>The agent chases every invoice on WhatsApp, verifies payment proofs, and disturbs the owner <strong>only for serious defaulters</strong>.</p>
+  </div>
+
+  <!-- KPIs -->
+  <div class="kpis" aria-label="Business snapshot">
+    <div class="kpi">
+      <div class="label">Total outstanding</div>
+      <div class="value mono" id="kpi-outstanding">₹5,02,450</div>
+      <div class="sub">across <span id="kpi-open-count">5</span> open invoices</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Overdue right now</div>
+      <div class="value red mono" id="kpi-overdue">₹3,83,700</div>
+      <div class="sub">3 invoices past due date</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Recovered by agent</div>
+      <div class="value green mono" id="kpi-recovered">₹0</div>
+      <div class="sub" id="kpi-recovered-sub">run the demo to see a recovery</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Owner time saved</div>
+      <div class="value mono">~60 hrs/mo</div>
+      <div class="sub">no staff hired only for chasing</div>
+    </div>
+  </div>
+
+  <!-- MAIN GRID -->
+  <div class="grid">
+
+    <!-- Ledger -->
+    <section class="panel" aria-label="Invoice ledger">
+      <div class="panel-head">
+        <h2>Outstanding invoices</h2>
+        <span class="note">Synced from Tally / Excel · tap a row to open its chat</span>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th>Customer</th><th>Amount</th><th>Due</th><th>Status</th></tr>
+          </thead>
+          <tbody id="invoice-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Phone -->
+    <section class="panel phone-panel" aria-label="WhatsApp conversation demo">
+      <div class="phone-head">
+        <div class="avatar" id="chat-avatar">SL</div>
+        <div>
+          <div class="who" id="chat-name">Sri Lakshmi Traders</div>
+          <div class="status" id="chat-status">WhatsApp · handled by PayChase</div>
+        </div>
+      </div>
+      <div class="chat" id="chat" aria-live="polite"></div>
+      <div class="chat-controls">
+        <div class="lbl" id="controls-label">Try the live demo</div>
+        <div class="btn-row" id="controls"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- PIPELINE -->
+  <div class="section">
+    <h2>How it works — 4 agents, one job: get you paid</h2>
+    <p class="lede">Each agent does one step of the follow-up work an accountant does today — automatically, every day, for every invoice.</p>
+    <div class="agents">
+      <div class="agent-card">
+        <div class="num">1</div>
+        <h3>Tracker Agent</h3>
+        <p>Reads the pending-invoice list every morning and flags who is due today, who is overdue, and by how many days.</p>
+        <div class="src">INPUT · Tally / Excel / Google Sheet</div>
+      </div>
+      <div class="agent-card">
+        <div class="num">2</div>
+        <h3>Reminder Agent</h3>
+        <p>Sends WhatsApp reminders on a set schedule — friendly first, firmer only if the customer keeps delaying.</p>
+        <div class="src">CHANNEL · WhatsApp Business API</div>
+      </div>
+      <div class="agent-card">
+        <div class="num">3</div>
+        <h3>Conversation Agent</h3>
+        <p>Understands replies like “paid”, “will pay Friday” or “amount is wrong” — responds correctly, notes promises, never argues.</p>
+        <div class="src">SKILL · Reply understanding (NLP)</div>
+      </div>
+      <div class="agent-card">
+        <div class="num">4</div>
+        <h3>Verification + Escalation</h3>
+        <p>Checks UPI / bank screenshots with OCR — amount and UTR must match before an invoice is marked PAID. Only 30+ day silent cases reach the owner, with a full summary.</p>
+        <div class="src">SKILL · OCR + owner alert</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TIMELINE + LOG -->
+  <div class="section two-col">
+    <section class="panel" aria-label="Reminder schedule">
+      <div class="panel-head"><h2>Reminder schedule</h2><span class="note">tone set by the owner</span></div>
+      <ul class="timeline">
+        <li><span class="t-day">Day 0</span><div class="t-body"><strong>Friendly reminder</strong><span>“Invoice due today — sharing details for easy payment.”</span></div></li>
+        <li><span class="t-day">Day +3</span><div class="t-body"><strong>Polite nudge</strong><span>“Just checking — did you get a chance to process this?”</span></div></li>
+        <li><span class="t-day">Day +7</span><div class="t-body"><strong>Firm follow-up</strong><span>“Payment is a week overdue. Please confirm a date today.”</span></div></li>
+        <li><span class="t-day">Day +15</span><div class="t-body"><strong>Final notice</strong><span>“New supplies may be held until this invoice is cleared.”</span></div></li>
+        <li><span class="t-day">Day +30</span><div class="t-body"><strong>Escalate to owner</strong><span>Agent stops. Owner gets the full chat summary and decides.</span></div></li>
+      </ul>
+    </section>
+
+    <section class="panel" aria-label="Agent activity log">
+      <div class="panel-head"><h2>Agent activity log</h2><span class="note">updates as the demo runs</span></div>
+      <ul class="log" id="log">
+        <li class="log-empty" id="log-empty">Nothing yet — press <strong>Run the demo</strong> in the chat panel and watch the agent work.</li>
+      </ul>
+    </section>
+  </div>
+
+  <!-- IMPACT -->
+  <div class="section">
+    <h2>Why a business says yes</h2>
+    <p class="lede">Worked example for a mid-size distributor — the numbers the owner actually cares about.</p>
+    <div class="impact">
+      <div class="card">
+        <div class="big">₹4,00,000</div>
+        <p>cash flow freed if ₹20 lakh of pending payments is recovered just 20% faster</p>
+      </div>
+      <div class="card">
+        <div class="big">60 hrs / month</div>
+        <p>of accountant follow-up calls replaced — he only handles serious cases now</p>
+      </div>
+      <div class="card">
+        <div class="big">0 extra staff</div>
+        <p>no salary for a person hired only to chase payments, no missed follow-ups</p>
+      </div>
+    </div>
+    <div class="price-note">
+      <div class="p">Pricing: <span>₹7,999 setup</span> + <span>₹2,999/month</span></div>
+      <div class="trial">Start: 7-day free pilot on 20 invoices — no recovery, no payment.</div>
+    </div>
+  </div>
+
+  <footer>PayChase · Payment Recovery Agent — demo prototype built for mentor showcase. All customers, invoices and chats shown are sample data.</footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------------- Data ---------------- */
+  var invoices = [
+    { id:"INV-1042", customer:"Sri Lakshmi Traders", initials:"SL", amount:48500,  due:"Due 27 Nov", overdueDays:6,  status:"overdue" },
+    { id:"INV-1038", customer:"Kumar General Stores", initials:"KG", amount:125000, due:"Due 15 Nov", overdueDays:18, status:"overdue" },
+    { id:"INV-1045", customer:"FreshMart Retail",     initials:"FR", amount:32750,  due:"Due today",  overdueDays:0,  status:"due-soon" },
+    { id:"INV-1029", customer:"Anand Provision Store",initials:"AP", amount:86200,  due:"Promised Fri", overdueDays:9, status:"promised" },
+    { id:"INV-1017", customer:"City Wholesale Mart",  initials:"CW", amount:210000, due:"Due 30 Oct", overdueDays:34, status:"escalated" }
+  ];
+  var STATUS_LABEL = {
+    "due-soon":"Due today", "overdue":"Overdue", "promised":"Promised",
+    "paid":"Paid ✓", "escalated":"Escalated to owner"
+  };
+  var recoveredTotal = 0;
+
+  function inr(n){ return "₹" + n.toLocaleString("en-IN"); }
+
+  /* ---------------- Ledger render ---------------- */
+  var tbody = document.getElementById("invoice-body");
+  var selectedId = "INV-1042";
+
+  function renderInvoices(){
+    tbody.innerHTML = "";
+    invoices.forEach(function(inv){
+      var tr = document.createElement("tr");
+      tr.className = "clickable" + (inv.id===selectedId ? " selected" : "") + (inv.status==="paid" ? " paid-row" : "");
+      tr.setAttribute("tabindex","0");
+      tr.setAttribute("role","button");
+      tr.setAttribute("aria-label","Open chat for " + inv.customer);
+      var dueText = inv.status==="overdue" ? inv.due + " · " + inv.overdueDays + "d late"
+                  : inv.status==="escalated" ? inv.due + " · " + inv.overdueDays + "d late"
+                  : inv.due;
+      tr.innerHTML =
+        '<td><div class="cust">' + inv.customer + '</div><div class="inv-no mono">' + inv.id + '</div></td>' +
+        '<td class="amt">' + inr(inv.amount) + '</td>' +
+        '<td class="due">' + dueText + '</td>' +
+        '<td><span class="chip ' + inv.status + '">' + STATUS_LABEL[inv.status] + '</span></td>';
+      tr.addEventListener("click", function(){ selectInvoice(inv.id); });
+      tr.addEventListener("keydown", function(e){ if(e.key==="Enter" || e.key===" "){ e.preventDefault(); selectInvoice(inv.id); } });
+      tbody.appendChild(tr);
+    });
+    updateKpis();
+  }
+
+  function updateKpis(){
+    var open = invoices.filter(function(i){ return i.status!=="paid"; });
+    var outstanding = open.reduce(function(s,i){ return s+i.amount; },0);
+    var overdue = invoices.filter(function(i){ return i.status==="overdue" || i.status==="escalated"; })
+                          .reduce(function(s,i){ return s+i.amount; },0);
+    document.getElementById("kpi-outstanding").textContent = inr(outstanding);
+    document.getElementById("kpi-open-count").textContent = open.length;
+    document.getElementById("kpi-overdue").textContent = inr(overdue);
+    document.getElementById("kpi-recovered").textContent = inr(recoveredTotal);
+    if(recoveredTotal>0){
+      document.getElementById("kpi-recovered-sub").textContent = "verified by OCR · 0 owner calls needed";
+    }
+  }
+
+  /* ---------------- Activity log ---------------- */
+  var logEl = document.getElementById("log");
+  var logTime = 9*60 + 2; // starts 09:02, ticks forward
+  function fmtTime(m){ var h=Math.floor(m/60), mm=m%60; return (h<10?"0":"")+h+":"+(mm<10?"0":"")+mm; }
+  function addLog(tag, tagLabel, text){
+    var empty = document.getElementById("log-empty");
+    if(empty) empty.remove();
+    logTime += 3 + Math.floor(Math.random()*9);
+    var li = document.createElement("li");
+    li.innerHTML = '<span class="lt">' + fmtTime(logTime) + '</span><span class="tag ' + tag + '">' + tagLabel + '</span><span>' + text + '</span>';
+    logEl.insertBefore(li, logEl.firstChild);
+  }
+
+  /* ---------------- Chat ---------------- */
+  var chat = document.getElementById("chat");
+  var controls = document.getElementById("controls");
+  var controlsLabel = document.getElementById("controls-label");
+  var typingEl = document.createElement("div");
+  typingEl.className = "typing";
+  typingEl.innerHTML = "<span></span><span></span><span></span>";
+
+  var clockMin = 10*60 + 14; // chat clock starts 10:14
+  function chatTime(){
+    clockMin += 1 + Math.floor(Math.random()*3);
+    var h = Math.floor(clockMin/60), m = clockMin%60;
+    var suffix = h>=12 ? "PM" : "AM"; var hh = h%12; if(hh===0) hh=12;
+    return hh + ":" + (m<10?"0":"") + m + " " + suffix;
+  }
+  function scrollChat(){ chat.scrollTop = chat.scrollHeight; }
+
+  function addMsg(who, html, ticks){
+    var d = document.createElement("div");
+    d.className = "msg " + who;
+    d.innerHTML = html + '<span class="time">' + chatTime() + (ticks ? ' <span class="ticks">✓✓</span>' : "") + '</span>';
+    chat.appendChild(d); scrollChat();
+    return d;
+  }
+  function addDayTag(text){
+    var d = document.createElement("div");
+    d.className = "day-tag"; d.textContent = text;
+    chat.appendChild(d); scrollChat();
+  }
+  function addSystem(text){
+    var d = document.createElement("div");
+    d.className = "msg system"; d.textContent = text;
+    chat.appendChild(d); scrollChat();
+  }
+  function showTyping(ms){
+    return new Promise(function(resolve){
+      chat.appendChild(typingEl); typingEl.style.display = "flex"; scrollChat();
+      setTimeout(function(){ typingEl.style.display = "none"; typingEl.remove(); resolve(); }, ms);
+    });
+  }
+  function wait(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+
+  function setControls(buttons){
+    controls.innerHTML = "";
+    buttons.forEach(function(b){
+      var btn = document.createElement("button");
+      btn.className = "btn" + (b.primary ? " primary" : "") + (b.ghost ? " ghost" : "");
+      btn.textContent = b.label;
+      btn.addEventListener("click", b.onClick);
+      controls.appendChild(btn);
+    });
+  }
+
+  /* ---------------- Demo state machine (Sri Lakshmi Traders) ---------------- */
+  var demoStage = "idle"; // idle -> reminded -> replied -> done
+  var currentInv = function(){ return invoices[0]; };
+
+  function stageIdle(){
+    demoStage = "idle";
+    controlsLabel.textContent = "Try the live demo";
+    setControls([
+      { label:"▶ Run the demo — send reminder", primary:true, onClick: sendReminder },
+      { label:"Reset", ghost:true, onClick: resetDemo }
+    ]);
+  }
+
+  function sendReminder(){
+    if(demoStage!=="idle") return;
+    demoStage = "reminded";
+    setControls([]);
+    controlsLabel.textContent = "Agent is working…";
+    showTyping(900).then(function(){
+      addMsg("agent",
+        "Namaste 🙏 This is a reminder from <strong>Sharma Distributors</strong>.<br><br>" +
+        "Invoice <strong>INV-1042</strong> of <strong>₹48,500</strong> was due on 27 Nov and is now <strong>6 days overdue</strong>.<br><br>" +
+        "You can pay easily by UPI: <span class='mono'>sharmadist@okhdfc</span><br>" +
+        "If you have already paid, just send the screenshot here. Thank you!");
+      addLog("send","Sent","Reminder Agent → Sri Lakshmi Traders (INV-1042, ₹48,500) — Day +6 polite-firm tone");
+      controlsLabel.textContent = "Now reply as the customer";
+      setControls([
+        { label:"“Will pay on Friday”", onClick: function(){ replyPromise(); } },
+        { label:"“Paid — here’s the screenshot”", onClick: function(){ replyPaid(); } },
+        { label:"“Amount looks wrong”", onClick: function(){ replyDispute(); } }
+      ]);
+    });
+  }
+
+  function replyPromise(){
+    if(demoStage!=="reminded") return;
+    demoStage = "replied";
+    setControls([]);
+    addMsg("cust", "Sorry for the delay sir. Will pay on Friday for sure.", true);
+    addLog("reply","Reply","Customer promised payment on Friday — intent detected: PROMISE");
+    showTyping(1100).then(function(){
+      addMsg("agent",
+        "No problem, thank you for confirming 👍<br><br>" +
+        "I have noted your promise to pay <strong>₹48,500</strong> for invoice <strong>INV-1042</strong> by <strong>Friday</strong>.<br>" +
+        "I will remind you only on Friday morning. No more messages till then.");
+      var inv = currentInv();
+      inv.status = "promised"; inv.due = "Promised Fri";
+      renderInvoices();
+      addLog("note","Noted","Promise saved · next reminder auto-scheduled for Friday 9 AM · follow-ups paused");
+      controlsLabel.textContent = "Friday arrives — the customer pays";
+      setControls([
+        { label:"⏩ Skip to Friday — customer pays", primary:true, onClick: fridayPaid },
+        { label:"Reset demo", ghost:true, onClick: resetDemo }
+      ]);
+    });
+  }
+
+  function fridayPaid(){
+    if(demoStage!=="replied") return;
+    addDayTag("Friday");
+    addSystem("PayChase sent the scheduled Friday reminder at 9:00 AM");
+    addLog("send","Sent","Scheduled reminder fired — Friday 9 AM, as promised (no extra messages sent)");
+    wait(700).then(function(){
+      doPaymentFlow();
+    });
+  }
+
+  function replyPaid(){
+    if(demoStage!=="reminded") return;
+    demoStage = "replied";
+    setControls([]);
+    doPaymentFlow();
+  }
+
+  function doPaymentFlow(){
+    addMsg("cust",
+      "Paid now sir. Screenshot attached." +
+      '<div class="receipt"><div class="r-head">UPI Payment — PhonePe</div>' +
+      '<table><tr><td>Amount</td><td>₹48,500.00</td></tr>' +
+      '<tr><td>To</td><td>Sharma Distributors</td></tr>' +
+      '<tr><td>UTR</td><td>UTR 402918775316</td></tr>' +
+      '<tr><td>Status</td><td>Completed ✓</td></tr></table></div>', true);
+    addLog("reply","Reply","Customer sent a payment screenshot — routing to Verification Agent");
+    showTyping(1400).then(function(){
+      addMsg("agent",
+        "Thank you! Let me verify this payment…" +
+        '<div class="verify-box">' +
+        '<div><span class="ok">✓</span> Amount matches invoice — ₹48,500</div>' +
+        '<div><span class="ok">✓</span> UTR 402918775316 is valid &amp; unused</div>' +
+        '<div><span class="ok">✓</span> Paid to Sharma Distributors</div>' +
+        '</div>');
+      wait(900).then(function(){
+        addMsg("agent",
+          "✅ <strong>Payment verified. Invoice INV-1042 is now marked PAID.</strong><br>" +
+          "Thank you for your business! Your updated statement will be shared by evening.");
+        var inv = currentInv();
+        inv.status = "paid";
+        recoveredTotal += inv.amount;
+        renderInvoices();
+        addLog("verify","Verified","OCR matched amount + UTR · INV-1042 marked PAID in ledger · owner not disturbed");
+        demoStage = "done";
+        controlsLabel.textContent = "Demo complete — recovered without a single owner call";
+        setControls([ { label:"↺ Run it again", primary:true, onClick: resetDemo } ]);
+      });
+    });
+  }
+
+  function replyDispute(){
+    if(demoStage!=="reminded") return;
+    demoStage = "replied";
+    setControls([]);
+    addMsg("cust", "Amount looks wrong. We received only 40 cartons, not 45.", true);
+    addLog("reply","Reply","Customer raised a dispute — intent detected: DISPUTE · agent will not argue");
+    showTyping(1100).then(function(){
+      addMsg("agent",
+        "Thank you for telling us — I have paused reminders for invoice <strong>INV-1042</strong>.<br><br>" +
+        "I have shared your point (40 cartons received vs 45 billed) with our team along with the delivery challan. " +
+        "We will confirm and send a corrected invoice if needed. Sorry for the trouble 🙏");
+      addLog("esc","Flagged","Dispute sent to owner with chat summary · reminders paused · no argument, no pressure");
+      controlsLabel.textContent = "Dispute handled calmly — try another path";
+      setControls([ { label:"↺ Reset demo", primary:true, onClick: resetDemo } ]);
+    });
+  }
+
+  function resetDemo(){
+    chat.innerHTML = "";
+    clockMin = 10*60 + 14;
+    var inv = currentInv();
+    if(inv.status==="paid"){ recoveredTotal -= inv.amount; }
+    inv.status = "overdue"; inv.due = "Due 27 Nov"; inv.overdueDays = 6;
+    renderInvoices();
+    addDayTag("Today");
+    addSystem("PayChase is watching invoice INV-1042 — 6 days overdue. No reminder sent yet today.");
+    stageIdle();
+  }
+
+  /* ---------------- Row selection (other customers) ---------------- */
+  function selectInvoice(id){
+    selectedId = id;
+    var inv = null;
+    invoices.forEach(function(i){ if(i.id===id) inv = i; });
+    renderInvoices();
+    if(id === "INV-1042"){ backToDemo(); return; }
+    document.getElementById("chat-avatar").textContent = inv.initials;
+    document.getElementById("chat-name").textContent = inv.customer;
+    document.getElementById("chat-status").textContent = "WhatsApp · " + STATUS_LABEL[inv.status];
+    chat.innerHTML = "";
+    addDayTag("Recent activity");
+    if(inv.status==="escalated"){
+      addMsg("agent","Final notice: invoice <strong>" + inv.id + "</strong> of <strong>" + inr(inv.amount) + "</strong> is now <strong>34 days overdue</strong>. Please respond today to avoid supply hold.");
+      addSystem("No reply in 30+ days — PayChase stopped and escalated this case to the owner with a full summary.");
+      addLog("esc","Escalated", inv.customer + " (" + inv.id + ", " + inr(inv.amount) + ") — 34 days, no reply · owner summary ready");
+    } else if(inv.status==="promised"){
+      addMsg("cust","Will clear it this Friday, please adjust till then.", true);
+      addMsg("agent","Noted 👍 Reminder is scheduled for Friday only. Thank you!");
+      addSystem("Promise recorded — agent is waiting, not nagging.");
+    } else if(inv.status==="overdue"){
+      addMsg("agent","Reminder: invoice <strong>" + inv.id + "</strong> of <strong>" + inr(inv.amount) + "</strong> is <strong>18 days overdue</strong>. Please confirm a payment date.");
+      addSystem("3 reminders sent so far · next follow-up tomorrow, tone: firm.");
+    } else if(inv.status==="due-soon"){
+      addMsg("agent","Friendly heads-up: invoice <strong>" + inv.id + "</strong> of <strong>" + inr(inv.amount) + "</strong> is due today. UPI details are in the invoice PDF. Thank you!");
+      addSystem("Due-date reminder sent this morning · no overdue follow-up needed yet.");
+    } else if(inv.status==="paid"){
+      addMsg("agent","✅ Payment verified for invoice <strong>" + inv.id + "</strong>. Marked PAID. Thank you!");
+    }
+    controlsLabel.textContent = "Demo chat";
+    setControls([ { label:"← Back to the live demo (Sri Lakshmi Traders)", primary:true, onClick: backToDemo } ]);
+  }
+
+  function backToDemo(){
+    selectedId = "INV-1042";
+    renderInvoices();
+    document.getElementById("chat-avatar").textContent = "SL";
+    document.getElementById("chat-name").textContent = "Sri Lakshmi Traders";
+    document.getElementById("chat-status").textContent = "WhatsApp · handled by PayChase";
+    if(demoStage==="reminded" || demoStage==="replied"){ resetDemo(); return; }
+    chat.innerHTML = "";
+    addDayTag("Today");
+    addSystem("PayChase is watching invoice INV-1042 — 6 days overdue. No reminder sent yet today.");
+    if(demoStage==="done"){
+      controlsLabel.textContent = "Demo complete — recovered without a single owner call";
+      setControls([ { label:"↺ Run it again", primary:true, onClick: resetDemo } ]);
+    } else {
+      stageIdle();
+    }
+  }
+
+  /* ---------------- Init ---------------- */
+  renderInvoices();
+  addLog("note","Ready","Tracker Agent scanned the ledger — 5 open invoices, 3 overdue, 1 already escalated");
+  addDayTag("Today");
+  addSystem("PayChase is watching invoice INV-1042 — 6 days overdue. No reminder sent yet today.");
+  stageIdle();
+})();
+</script>
+</body>
+</html>
