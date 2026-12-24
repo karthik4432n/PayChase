@@ -1,43 +1,76 @@
-# PayChase — Payment Recovery Agent
+# PayChase
 
-> Your money, recovered on time — without you making a single follow-up call.
+> **"Payment tomorrow, sir..."**
+> PayChase chases politely so you don't have to.
 
-PayChase is an AI agent for **distributors, wholesalers and SMEs** who sell on credit. It automatically follows up overdue invoices on WhatsApp, understands customer replies, verifies payment proofs, and escalates only serious defaulters to the owner.
+Every distributor, wholesaler, and SME owner knows the 4 PM headache: 50+ unpaid bills, three different notebooks of *"will pay Friday"* promises, and two hours of awkward phone calls.
 
-**Demo prototype** — sample data only. The live version connects to a real invoice sheet / Tally export and the WhatsApp Business API.
+PayChase turns that daily chase into a 2-minute morning routine. It watches every invoice, drafts polite-to-firm WhatsApp reminders, waits when a customer genuinely promises a date, and hands you the message with one click to send on WhatsApp.
 
-## The problem
-- 50–200 invoices pending at any time; payment slips 15–45 days
-- Owner/accountant spends 2–3 hours/day chasing payments
-- Promises like "will pay Friday" are never recorded or followed up
-- Money stuck outside = stock that cannot be bought
+---
 
-## How it works
-1. **Tracker Agent** — reads pending invoices daily (Excel / Tally / Google Sheet)
-2. **Reminder Agent** — WhatsApp reminders: due date (friendly) → +3d (polite) → +7d (firm) → +15d (final notice)
-3. **Conversation Agent** — understands replies: `paid`, `will pay Friday`, `amount is wrong`, `goods not received`
-4. **Verification + Escalation Agent** — OCR-checks UPI/bank screenshot (amount + UTR), marks invoice PAID; only 30+ day silent cases go to the owner with a summary
+## How PayChase works for your shop
 
-## Demo
-Open `index.html` in a browser and click **Run the demo**:
-reminder sent → customer promises Friday → pays → proof verified → invoice marked PAID, dashboard updates live.
+1. **Morning clarity in 10 seconds** — Open Home and see three numbers that matter: **Money to collect**, **Overdue money**, and **Paid**.
+2. **Import your bills in seconds** — Add customers and invoices manually, or upload a CSV export straight from Tally / Excel.
+3. **Polite first, firm only when needed** — Reminders escalate naturally from Day 0 (`friendly`) → Day +3 (`polite`) → Day +7 (`firm`) → Day +15 (`final`) → Day +30 (`escalate`), and **never nag** while a customer's promise date is still active.
+4. **You stay in control** — Nothing goes out behind your back. Review each draft, edit a word if you like, and hit **Send on WhatsApp** (opens `wa.me` with the message pre-filled) or **Skip**.
+5. **Log customer replies in one click** — Paste *"Will pay Friday"* or *"Paid, here is UTR"* and PayChase classifies the reply, sets the promise date, or flags `PAID_CLAIM` / `DISPUTE` for your review.
 
-## Run the agent logic
+---
+
+## Screenshots
+
+| Home Overview (Dark Theme) | Reminder Approval Queue |
+| --- | --- |
+| ![Home Overview](docs/screenshots/home-dark.png) | ![Reminder Queue](docs/screenshots/reminders-dark.png) |
+| *3 big KPIs, one-click reminder generation, and recent activity.* | *Editable WhatsApp drafts with Send on WhatsApp, Edit, and Skip.* |
+
+| Invoices Ledger |
+| --- |
+| ![Invoices Ledger](docs/screenshots/invoices-dark.png) |
+| *Filterable invoice table with plain-English statuses and quick actions.* |
+
+---
+
+## Simple Setup
+
 ```bash
-python3 -m pytest tests/ -q   # or: python3 -m unittest discover tests
-python3 src/agent.py          # prints today's follow-up plan for sample data
+git clone https://github.com/karthik4432n/PayChase.git
+cd PayChase
+pip install -r requirements.txt
 ```
 
-## Business math (worked example)
-₹20,00,000 pending → 20% recovering faster frees **₹4,00,000** cash flow and saves ~**60 staff hours/month**.
-Pricing model: ₹8,000 setup + ₹3,000/month, with a 7-day free pilot on 20 invoices.
+Create a `.env` file (or copy `.env.example`) and set your owner password:
 
-## Roadmap
-- [x] Demo prototype with simulated WhatsApp flow
-- [ ] Google Sheet / Tally CSV import
-- [ ] WhatsApp Business API integration
-- [ ] OCR payment-proof verification (amount + UTR)
-- [ ] Owner daily summary + VIP do-not-remind list
+```env
+ADMIN_PASSWORD=your-secret-password
+DRY_RUN=true
+```
 
-## Tech
-Python (agent logic) · HTML/CSS/JS (demo dashboard) · CSV sample data
+Load the sample invoices (optional) and start the server:
+
+```bash
+python -m app.seed
+uvicorn app.main:app --port 8000
+```
+
+Open `http://127.0.0.1:8000/app` in your browser and sign in with `ADMIN_PASSWORD`.
+
+*(The original static pitch prototype is still available at `index.html`.)*
+
+---
+
+## Pricing
+
+- **7-day free pilot** on up to 20 invoices — see real recoveries before paying anything.
+- **₹8,000 setup** + **₹3,000/month** after the pilot.
+
+---
+
+## Tech Stack
+
+- **Backend**: Python, FastAPI, Uvicorn
+- **Database**: SQLite (`paychase.db`)
+- **Frontend**: Vanilla HTML / CSS / JavaScript (single-page tabbed dashboard with light/dark theme)
+- **Rules Engine**: `src/agent.py` (schedule tones & reply classification)

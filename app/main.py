@@ -8,26 +8,55 @@ from contextlib import asynccontextmanager
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from fastapi import FastAPI, File, HTTPException, Query, UploadFile, status
-from fastapi.responses import FileResponse
+from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, Response, UploadFile, status
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 
+from app.auth import (
+    SESSION_COOKIE_NAME,
+    SESSION_TTL_SECONDS,
+    create_session_token,
+    get_admin_password,
+    require_auth,
+    verify_password,
+    verify_session_token,
+)
 from app.db import db_session, init_db
-from app.reminders import decide_reminder_for_invoice, format_reminder_message
+from app.reminders import (
+    classify_reply,
+    decide_reminder_for_invoice,
+    extract_promise_date,
+    format_reminder_message,
+)
 from app.schemas import (
     VALID_REMINDER_STATES,
     VALID_STATUSES,
     CustomerCreate,
     CustomerOut,
+    InboundMessageCreate,
     InvoiceCreate,
     InvoiceOut,
     InvoiceStatusUpdate,
+    LoginRequest,
     ReminderMessageUpdate,
     ReminderOut,
     normalize_phone,
 )
 
 REQUIRED_CSV_COLUMNS = ("invoice_no", "customer_name", "phone", "amount", "due_date")
-DASHBOARD_HTML = Path(__file__).resolve().parent / "static" / "dashboard.html"
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+DASHBOARD_HTML = STATIC_DIR / "dashboard.html"
+LOGIN_HTML = STATIC_DIR / "login.html"
+
+SETUP_WARNING_HTML = """<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PayChase — Setup Required</title>
+<style>body{font-family:system-ui,sans-serif;background:#f3f4f6;color:#1e2227;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:20px}
+.box{max-width:460px;background:#fff;border:1px solid #dce0e5;border-radius:14px;padding:28px;box-shadow:0 6px 24px rgba(0,0,0,.07)}
+h1{margin:0 0 8px;font-size:22px;color:#a33b35}code{background:#f3f4f6;padding:2px 6px;border-radius:5px}</style></head>
+<body><div class="box"><h1>Setup Required</h1>
+<p><code>ADMIN_PASSWORD</code> is not set. Add it to your <code>.env</code> file (or hosting environment variables) and restart PayChase before signing in.</p>
+</div></body></html>"""
 
 
 @asynccontextmanager
@@ -70,13 +99,60 @@ def health() -> dict[str, str]:
     return {"status": "ok", "db": "ok"}
 
 
+@app.get("/login")
+def login_page():
+    """Serve owner login page or setup warning if ADMIN_PASSWORD is unset."""
+    if not get_admin_password():
+        return HTMLResponse(SETUP_WARNING_HTML, status_code=status.HTTP_503_SERVICE_UNAVAILABLE)
+    return FileResponse(LOGIN_HTML, media_type="text/html")
+
+
+@app.post("/login")
+def login(payload: LoginRequest, response: Response):
+    """Authenticate owner and set HttpOnly session cookie."""
+    configured = get_admin_password()
+    if not configured:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="ADMIN_PASSWORD is not configured",
+        )
+    if not verify_password(payload.password):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid password",
+        )
+    token = create_session_token(configured)
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=token,
+        httponly=True,
+        samesite="lax",
+        max_age=SESSION_TTL_SECONDS,
+        path="/",
+    )
+    return {"status": "ok"}
+
+
+@app.post("/logout")
+def logout(response: Response):
+    """Clear owner session cookie."""
+    response.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
+    return {"status": "ok"}
+
+
 @app.get("/app")
-def dashboard_app():
-    """Serve the PayChase MVP dashboard UI."""
+def dashboard_app(request: Request):
+    """Serve the PayChase MVP dashboard UI (requires authenticated session)."""
+    password = get_admin_password()
+    if not password:
+        return HTMLResponse(SETUP_WARNING_HTML, status_code=status.HTTP_503_SERVICE_UNAVAILABLE)
+    token = request.cookies.get(SESSION_COOKIE_NAME)
+    if not verify_session_token(token, password):
+        return RedirectResponse(url="/login", status_code=status.HTTP_302_FOUND)
     return FileResponse(DASHBOARD_HTML, media_type="text/html")
 
 
-@app.post("/customers", response_model=CustomerOut, status_code=status.HTTP_201_CREATED)
+@app.post("/customers", response_model=CustomerOut, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_auth)])
 def create_customer(payload: CustomerCreate):
     """Create a customer with a normalized +91XXXXXXXXXX phone number."""
     with db_session() as conn:
@@ -99,7 +175,7 @@ def create_customer(payload: CustomerCreate):
     return dict(row)
 
 
-@app.get("/customers", response_model=list[CustomerOut])
+@app.get("/customers", response_model=list[CustomerOut], dependencies=[Depends(require_auth)])
 def list_customers():
     """List all customers."""
     with db_session() as conn:
@@ -109,7 +185,7 @@ def list_customers():
     return [dict(r) for r in rows]
 
 
-@app.post("/invoices", response_model=InvoiceOut, status_code=status.HTTP_201_CREATED)
+@app.post("/invoices", response_model=InvoiceOut, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_auth)])
 def create_invoice(payload: InvoiceCreate):
     """Create a new invoice for an existing customer."""
     with db_session() as conn:
@@ -150,7 +226,7 @@ def create_invoice(payload: InvoiceCreate):
     return inv
 
 
-@app.get("/invoices", response_model=list[InvoiceOut])
+@app.get("/invoices", response_model=list[InvoiceOut], dependencies=[Depends(require_auth)])
 def list_invoices(
     status_filter: str | None = Query(default=None, alias="status"),
     overdue_only: bool = Query(default=False),
@@ -187,7 +263,7 @@ def list_invoices(
     return [dict(r) for r in rows]
 
 
-@app.patch("/invoices/{invoice_id}/status", response_model=InvoiceOut)
+@app.patch("/invoices/{invoice_id}/status", response_model=InvoiceOut, dependencies=[Depends(require_auth)])
 def update_invoice_status(invoice_id: int, payload: InvoiceStatusUpdate):
     """Update an invoice status (with promised_date required for PROMISED)."""
     promised = (
@@ -217,7 +293,7 @@ def update_invoice_status(invoice_id: int, payload: InvoiceStatusUpdate):
     return inv
 
 
-@app.post("/invoices/import-csv")
+@app.post("/invoices/import-csv", dependencies=[Depends(require_auth)])
 async def import_invoices_csv(file: UploadFile = File(...)):
     """Import invoices from CSV, returning imported, skipped duplicates, and row-level errors."""
     raw_bytes = await file.read()
@@ -355,7 +431,7 @@ async def import_invoices_csv(file: UploadFile = File(...)):
     }
 
 
-@app.get("/dashboard/summary")
+@app.get("/dashboard/summary", dependencies=[Depends(require_auth)])
 def dashboard_summary():
     """Return pending total, counts by status, and overdue count/amount."""
     today = date.today().isoformat()
@@ -405,7 +481,7 @@ def _fetch_reminder(conn: sqlite3.Connection, reminder_id: int) -> dict | None:
     return dict(row) if row else None
 
 
-@app.post("/reminders/generate")
+@app.post("/reminders/generate", dependencies=[Depends(require_auth)])
 def generate_reminders(as_of: date | None = Query(default=None)):
     """Generate PENDING_APPROVAL reminders for due invoices with daily dedup."""
     today = as_of or date.today()
@@ -478,7 +554,7 @@ def generate_reminders(as_of: date | None = Query(default=None)):
     }
 
 
-@app.get("/reminders", response_model=list[ReminderOut])
+@app.get("/reminders", response_model=list[ReminderOut], dependencies=[Depends(require_auth)])
 def list_reminders(state: str | None = Query(default=None)):
     """List reminders, optionally filtered by state."""
     if state is not None and state not in VALID_REMINDER_STATES:
@@ -507,7 +583,7 @@ def list_reminders(state: str | None = Query(default=None)):
     return [dict(r) for r in rows]
 
 
-@app.patch("/reminders/{reminder_id}", response_model=ReminderOut)
+@app.patch("/reminders/{reminder_id}", response_model=ReminderOut, dependencies=[Depends(require_auth)])
 def edit_reminder(reminder_id: int, payload: ReminderMessageUpdate):
     """Edit the draft message of a PENDING_APPROVAL reminder."""
     with db_session() as conn:
@@ -534,7 +610,7 @@ def edit_reminder(reminder_id: int, payload: ReminderMessageUpdate):
     return rem
 
 
-@app.post("/reminders/{reminder_id}/approve", response_model=ReminderOut)
+@app.post("/reminders/{reminder_id}/approve", response_model=ReminderOut, dependencies=[Depends(require_auth)])
 def approve_reminder(reminder_id: int):
     """Approve a reminder (DRY_RUN logs to messages + activity_log and updates last_reminded_at)."""
     dry_run = os.getenv("DRY_RUN", "true").strip().lower() != "false"
@@ -592,7 +668,7 @@ def approve_reminder(reminder_id: int):
     return rem
 
 
-@app.post("/reminders/{reminder_id}/skip", response_model=ReminderOut)
+@app.post("/reminders/{reminder_id}/skip", response_model=ReminderOut, dependencies=[Depends(require_auth)])
 def skip_reminder(reminder_id: int):
     """Skip a PENDING_APPROVAL reminder."""
     with db_session() as conn:
@@ -617,3 +693,141 @@ def skip_reminder(reminder_id: int):
         log_activity(conn, "reminder_skipped", f"Skipped reminder_id={reminder_id}")
         rem = _fetch_reminder(conn, reminder_id)
     return rem
+
+
+@app.post("/messages/inbound", dependencies=[Depends(require_auth)])
+def log_inbound_reply(
+    payload: InboundMessageCreate,
+    as_of: date | None = Query(default=None),
+):
+    """Log a customer reply, classify it via src/agent.py, and update their latest open invoice."""
+    today = as_of or date.today()
+    intent = classify_reply(payload.text)
+
+    with db_session() as conn:
+        cust = conn.execute(
+            "SELECT id, name, phone FROM customers WHERE phone = ?",
+            (payload.phone,),
+        ).fetchone()
+        if cust is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"No customer found with phone {payload.phone}",
+            )
+
+        msg_cur = conn.execute(
+            "INSERT INTO messages (customer_id, direction, body) VALUES (?, 'INBOUND', ?)",
+            (cust["id"], payload.text),
+        )
+
+        inv = conn.execute(
+            """
+            SELECT id, invoice_no, status
+            FROM invoices
+            WHERE customer_id = ? AND status != 'PAID'
+            ORDER BY due_date ASC, id DESC
+            LIMIT 1
+            """,
+            (cust["id"],),
+        ).fetchone()
+
+        updated_invoice = None
+        if inv is not None:
+            if intent == "PAID_CLAIM":
+                conn.execute(
+                    "UPDATE invoices SET status = 'ESCALATED', promised_date = NULL WHERE id = ?",
+                    (inv["id"],),
+                )
+                log_activity(
+                    conn,
+                    "inbound_paid_claim",
+                    f"{cust['name']} ({inv['invoice_no']}) claimed paid — flagged for owner review",
+                )
+            elif intent == "PROMISE":
+                promised = extract_promise_date(payload.text, today=today).isoformat()
+                conn.execute(
+                    "UPDATE invoices SET status = 'PROMISED', promised_date = ? WHERE id = ?",
+                    (promised, inv["id"]),
+                )
+                log_activity(
+                    conn,
+                    "inbound_promise",
+                    f"{cust['name']} ({inv['invoice_no']}) promised payment by {promised}",
+                )
+            elif intent == "DISPUTE":
+                conn.execute(
+                    "UPDATE invoices SET status = 'DISPUTED', promised_date = NULL WHERE id = ?",
+                    (inv["id"],),
+                )
+                log_activity(
+                    conn,
+                    "inbound_dispute",
+                    f"{cust['name']} ({inv['invoice_no']}) raised dispute: {payload.text[:120]}",
+                )
+            else:
+                log_activity(
+                    conn,
+                    "inbound_reply",
+                    f"{cust['name']} ({inv['invoice_no']}) replied: {payload.text[:120]}",
+                )
+            updated_invoice = _fetch_invoice(conn, inv["id"])
+        else:
+            log_activity(
+                conn,
+                "inbound_reply",
+                f"{cust['name']} replied (no open invoice): {payload.text[:120]}",
+            )
+
+    return {
+        "message_id": msg_cur.lastrowid,
+        "customer_id": cust["id"],
+        "customer_name": cust["name"],
+        "phone": cust["phone"],
+        "classification": intent,
+        "invoice": updated_invoice,
+    }
+
+
+@app.get("/messages", dependencies=[Depends(require_auth)])
+def list_messages(
+    direction: str | None = Query(default=None),
+    limit: int = Query(default=20, ge=1, le=100),
+):
+    """List recent messages (optionally filtered by direction INBOUND/OUTBOUND)."""
+    clauses = []
+    params: list = []
+    if direction:
+        if direction not in ("INBOUND", "OUTBOUND"):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="direction must be INBOUND or OUTBOUND",
+            )
+        clauses.append("m.direction = ?")
+        params.append(direction)
+    where_sql = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+    params.append(limit)
+
+    with db_session() as conn:
+        rows = conn.execute(
+            f"""
+            SELECT m.id, m.customer_id, c.name AS customer_name, c.phone AS customer_phone,
+                   m.direction, m.body, m.created_at
+            FROM messages m
+            JOIN customers c ON c.id = m.customer_id
+            {where_sql}
+            ORDER BY m.id DESC
+            LIMIT ?
+            """,
+            params,
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+@app.get("/activity", dependencies=[Depends(require_auth)])
+def list_activity():
+    """Return the most recent 50 activity_log entries."""
+    with db_session() as conn:
+        rows = conn.execute(
+            "SELECT id, event, detail, created_at FROM activity_log ORDER BY id DESC LIMIT 50"
+        ).fetchall()
+    return [dict(r) for r in rows]

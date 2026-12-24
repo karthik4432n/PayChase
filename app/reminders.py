@@ -1,7 +1,8 @@
-"""Reminder generation and tone templates reusing src/agent.py."""
+"""Reminder generation, reply classification, and tone templates reusing src/agent.py."""
 
+import re
 import sys
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -9,7 +10,50 @@ SRC_DIR = ROOT_DIR / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from agent import action_for  # noqa: E402
+from agent import action_for, classify_reply  # noqa: E402
+
+WEEKDAYS = {
+    "monday": 0,
+    "tuesday": 1,
+    "wednesday": 2,
+    "thursday": 3,
+    "friday": 4,
+    "saturday": 5,
+    "sunday": 6,
+}
+
+
+def extract_promise_date(text: str, today: date | None = None) -> date:
+    """Extract a promised payment date from reply text, defaulting to today + 3 days."""
+    ref = today or date.today()
+    lower = text.lower()
+
+    iso_match = re.search(r"\b(\d{4}-\d{2}-\d{2})\b", text)
+    if iso_match:
+        try:
+            return date.fromisoformat(iso_match.group(1))
+        except ValueError:
+            pass
+
+    dmy_match = re.search(r"\b(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b", text)
+    if dmy_match:
+        try:
+            day, month, year = int(dmy_match.group(1)), int(dmy_match.group(2)), int(dmy_match.group(3))
+            return date(year, month, day)
+        except ValueError:
+            pass
+
+    if "tomorrow" in lower:
+        return ref + timedelta(days=1)
+    if "next week" in lower:
+        return ref + timedelta(days=7)
+
+    for name, target_wd in WEEKDAYS.items():
+        if re.search(rf"\b{name}\b", lower):
+            delta = (target_wd - ref.weekday()) % 7
+            return ref + timedelta(days=delta if delta > 0 else 7)
+
+    return ref + timedelta(days=3)
 
 
 def format_reminder_message(

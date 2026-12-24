@@ -20,10 +20,13 @@ class TestRemindersQueue(unittest.TestCase):
         self.db_path = Path(self.tmp_dir.name) / "test_reminders.db"
         self.prev_db = os.environ.get("PAYCHASE_DB")
         self.prev_dry_run = os.environ.get("DRY_RUN")
+        self.prev_pw = os.environ.get("ADMIN_PASSWORD")
         os.environ["PAYCHASE_DB"] = str(self.db_path)
         os.environ["DRY_RUN"] = "true"
+        os.environ["ADMIN_PASSWORD"] = "test-secret"
         init_db(self.db_path)
         self.client = TestClient(app)
+        self.client.post("/login", json={"password": "test-secret"})
 
     def tearDown(self):
         self.client.close()
@@ -35,6 +38,10 @@ class TestRemindersQueue(unittest.TestCase):
             os.environ.pop("DRY_RUN", None)
         else:
             os.environ["DRY_RUN"] = self.prev_dry_run
+        if self.prev_pw is None:
+            os.environ.pop("ADMIN_PASSWORD", None)
+        else:
+            os.environ["ADMIN_PASSWORD"] = self.prev_pw
         self.tmp_dir.cleanup()
 
     def _create_customer_and_invoice(

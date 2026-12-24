@@ -103,12 +103,17 @@ class TestDatabaseAndSeed(unittest.TestCase):
 
     def test_health_endpoint(self):
         prev = os.environ.get("PAYCHASE_DB")
+        prev_pw = os.environ.get("ADMIN_PASSWORD")
         os.environ["PAYCHASE_DB"] = str(self.db_path)
+        os.environ["ADMIN_PASSWORD"] = "test-secret"
         try:
             with TestClient(app) as client:
                 resp = client.get("/health")
                 self.assertEqual(resp.status_code, 200)
                 self.assertEqual(resp.json(), {"status": "ok", "db": "ok"})
+
+                login_resp = client.post("/login", json={"password": "test-secret"})
+                self.assertEqual(login_resp.status_code, 200)
 
                 ui = client.get("/app")
                 self.assertEqual(ui.status_code, 200)
@@ -120,6 +125,10 @@ class TestDatabaseAndSeed(unittest.TestCase):
                 os.environ.pop("PAYCHASE_DB", None)
             else:
                 os.environ["PAYCHASE_DB"] = prev
+            if prev_pw is None:
+                os.environ.pop("ADMIN_PASSWORD", None)
+            else:
+                os.environ["ADMIN_PASSWORD"] = prev_pw
 
 
 if __name__ == "__main__":

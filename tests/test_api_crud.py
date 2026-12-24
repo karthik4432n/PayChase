@@ -19,9 +19,12 @@ class TestApiCrudAndImport(unittest.TestCase):
         self.tmp_dir = tempfile.TemporaryDirectory()
         self.db_path = Path(self.tmp_dir.name) / "test_api.db"
         self.prev_db = os.environ.get("PAYCHASE_DB")
+        self.prev_pw = os.environ.get("ADMIN_PASSWORD")
         os.environ["PAYCHASE_DB"] = str(self.db_path)
+        os.environ["ADMIN_PASSWORD"] = "test-secret"
         init_db(self.db_path)
         self.client = TestClient(app)
+        self.client.post("/login", json={"password": "test-secret"})
 
     def tearDown(self):
         self.client.close()
@@ -29,6 +32,10 @@ class TestApiCrudAndImport(unittest.TestCase):
             os.environ.pop("PAYCHASE_DB", None)
         else:
             os.environ["PAYCHASE_DB"] = self.prev_db
+        if self.prev_pw is None:
+            os.environ.pop("ADMIN_PASSWORD", None)
+        else:
+            os.environ["ADMIN_PASSWORD"] = self.prev_pw
         self.tmp_dir.cleanup()
 
     def test_customer_crud_and_phone_normalization(self):

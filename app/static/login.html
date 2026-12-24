@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PayChase — Owner Login</title>
+<style>
+  :root {
+    --bg: #f3f4f6;
+    --surface: #ffffff;
+    --ink: #1e2227;
+    --ink-2: #4e5661;
+    --line: #dce0e5;
+    --blue: #356a92;
+    --blue-dark: #254d6b;
+    --red: #a33b35;
+    --red-soft: #f7e6e5;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .card {
+    width: 100%;
+    max-width: 400px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 28px 24px;
+    box-shadow: 0 6px 24px rgba(24, 28, 34, 0.08);
+  }
+  h1 { margin: 0 0 6px; font-size: 24px; font-weight: 800; }
+  p { margin: 0 0 20px; color: var(--ink-2); font-size: 15px; }
+  label { display: block; font-weight: 700; font-size: 14px; margin-bottom: 6px; }
+  input[type="password"] {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    font-size: 16px;
+    margin-bottom: 16px;
+  }
+  button {
+    width: 100%;
+    padding: 13px 18px;
+    border: none;
+    border-radius: 10px;
+    background: var(--blue);
+    color: #fff;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  button:hover { background: var(--blue-dark); }
+  .err {
+    display: none;
+    background: var(--red-soft);
+    color: var(--red);
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 14px;
+  }
+  .err.show { display: block; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>PayChase</h1>
+    <p>Sign in with your owner password to manage invoices and reminders.</p>
+    <div id="err" class="err" role="alert"></div>
+    <form id="login-form">
+      <label for="password">Owner Password</label>
+      <input id="password" name="password" type="password" required autofocus placeholder="Enter ADMIN_PASSWORD" />
+      <button type="submit">Sign In</button>
+    </form>
+  </div>
+<script>
+(function () {
+  const form = document.getElementById("login-form");
+  const err = document.getElementById("err");
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    err.className = "err";
+    const password = document.getElementById("password").value;
+    const res = await fetch("/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password }),
+    });
+    if (res.ok) {
+      window.location.href = "/app";
+      return;
+    }
+    const data = await res.json().catch(() => ({}));
+    err.textContent = data.detail || "Invalid password";
+    err.className = "err show";
+  });
+})();
+</script>
+</body>
+</html>

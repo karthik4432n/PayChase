@@ -470,6 +470,7 @@
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
         <div class="mode-pill">WhatsApp: manual send mode</div>
         <button type="button" class="theme-btn" id="btn-theme" aria-label="Toggle dark theme">🌙 Dark</button>
+        <button type="button" class="theme-btn" id="btn-logout">Log out</button>
       </div>
     </div>
     <nav class="tabs" aria-label="Main sections">
@@ -513,6 +514,14 @@
         <p id="home-waiting-text">Checking reminders waiting for your approval…</p>
       </div>
       <button class="btn primary big" id="btn-home-generate">Generate Today's Reminders</button>
+    </div>
+
+    <div class="panel" style="margin-top:24px;">
+      <h3>Recent Activity</h3>
+      <p class="desc">Latest actions across invoices, reminders, and customer replies.</p>
+      <div id="activity-list">
+        <div class="empty">Loading activity…</div>
+      </div>
     </div>
   </section>
 
@@ -566,6 +575,32 @@
 
     <div id="reminder-list" class="rem-list">
       <div class="empty">Loading reminders…</div>
+    </div>
+
+    <div class="panel" style="margin-top:24px;">
+      <h3>Log Customer Reply</h3>
+      <p class="desc">Paste a customer's WhatsApp reply to automatically update their invoice status.</p>
+      <form id="form-inbound" class="form-stack">
+        <div class="field">
+          <label for="reply-phone">Customer Phone</label>
+          <input id="reply-phone" required placeholder="e.g. 9876543210 or +919876543210" />
+        </div>
+        <div class="field">
+          <label for="reply-text">Customer Message</label>
+          <input id="reply-text" required placeholder="e.g. Will pay on Friday / Paid, here is UTR" />
+        </div>
+        <div>
+          <button type="submit" class="btn primary">Log &amp; Classify Reply</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="panel">
+      <h3>Recent Replies</h3>
+      <p class="desc">Latest inbound messages logged from customers.</p>
+      <div id="replies-list">
+        <div class="empty">No customer replies logged yet.</div>
+      </div>
     </div>
   </section>
 
@@ -689,6 +724,10 @@
 
   async function api(url, opts = {}) {
     const res = await fetch(url, opts);
+    if (res.status === 401) {
+      window.location.href = "/login";
+      throw new Error("Session expired");
+    }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       const detail = typeof data.detail === "string"
@@ -970,13 +1009,67 @@
     if (prev) sel.value = prev;
   }
 
+  async function loadActivity() {
+    const items = await api("/activity");
+    const box = $("activity-list");
+    if (!items.length) {
+      box.innerHTML = '<div class="empty">No activity yet.</div>';
+      return;
+    }
+    box.innerHTML = items.slice(0, 15).map((a) => `
+      <div style="padding:10px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+        <div><strong>${escapeHtml(a.event)}</strong> — ${escapeHtml(a.detail || "")}</div>
+        <div class="sub-line">${escapeHtml(a.created_at)}</div>
+      </div>
+    `).join("");
+  }
+
+  async function loadReplies() {
+    const items = await api("/messages?direction=INBOUND&limit=15");
+    const box = $("replies-list");
+    if (!items.length) {
+      box.innerHTML = '<div class="empty">No customer replies logged yet.</div>';
+      return;
+    }
+    box.innerHTML = items.map((m) => `
+      <div style="padding:10px 0;border-bottom:1px solid var(--line);">
+        <div><strong>${escapeHtml(m.customer_name || "")}</strong> <span class="sub-line">(${escapeHtml(m.customer_phone || "")}) · ${escapeHtml(m.created_at)}</span></div>
+        <div style="margin-top:4px;">${escapeHtml(m.body)}</div>
+      </div>
+    `).join("");
+  }
+
   async function refreshAll() {
     try {
-      await Promise.all([loadHome(), loadCustomers(), loadInvoices(), loadReminders()]);
+      await Promise.all([loadHome(), loadCustomers(), loadInvoices(), loadReminders(), loadActivity(), loadReplies()]);
     } catch (err) {
       showToast(err.message, true);
     }
   }
+
+  $("btn-logout").addEventListener("click", async () => {
+    await fetch("/logout", { method: "POST" });
+    window.location.href = "/login";
+  });
+
+  $("form-inbound").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const res = await api("/messages/inbound", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          phone: $("reply-phone").value,
+          text: $("reply-text").value,
+        }),
+      });
+      e.target.reset();
+      showToast(`Classified as ${res.classification} for ${res.customer_name}`);
+      await refreshAll();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
 
   $("btn-home-generate").addEventListener("click", generateReminders);
   $("btn-tab-generate").addEventListener("click", generateReminders);

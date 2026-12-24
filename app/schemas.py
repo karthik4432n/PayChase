@@ -122,3 +122,25 @@ class ReminderOut(BaseModel):
     state: str
     created_at: str
     sent_at: str | None = None
+
+
+class LoginRequest(BaseModel):
+    password: str = Field(..., min_length=1)
+
+
+class InboundMessageCreate(BaseModel):
+    phone: str
+    text: str = Field(..., min_length=1, max_length=2000)
+
+    @field_validator("phone")
+    @classmethod
+    def validate_phone(cls, v: str) -> str:
+        return normalize_phone(v)
+
+    @field_validator("text")
+    @classmethod
+    def strip_text(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("Reply text cannot be empty")
+        return cleaned
