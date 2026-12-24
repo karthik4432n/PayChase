@@ -1,0 +1,1 @@
+"""PayChase MVP application package."""

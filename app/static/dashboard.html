@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PayChase — Payment Recovery Dashboard</title>
+<style>
+  :root {
+    --bg: #f3f4f6;
+    --surface: #ffffff;
+    --surface-2: #f8f9fa;
+    --ink: #1f2328;
+    --ink-2: #525963;
+    --ink-3: #7c8490;
+    --line: #dde1e6;
+    --blue: #356a92;
+    --blue-dark: #264e6d;
+    --blue-soft: #e6eff6;
+    --green: #2c6e49;
+    --green-soft: #e3f1e8;
+    --amber: #8a6518;
+    --amber-soft: #f6eedb;
+    --red: #a43e38;
+    --red-soft: #f7e6e5;
+    --charcoal: #22262b;
+    --radius: 10px;
+    --shadow: 0 2px 8px rgba(24, 28, 34, 0.05);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .topbar {
+    background: var(--charcoal);
+    color: #fff;
+    padding: 14px 24px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .topbar .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .topbar .badge {
+    font-size: 11.5px;
+    font-weight: 600;
+    background: rgba(255, 255, 255, 0.12);
+    color: #d7e4ef;
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+  .wrap {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 20px 18px 48px;
+  }
+  .toast {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    background: var(--charcoal);
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+    font-size: 13.5px;
+    display: none;
+    z-index: 100;
+    max-width: 380px;
+  }
+  .toast.error { background: var(--red); }
+  .toast.show { display: block; }
+
+  /* KPI Grid */
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  @media (max-width: 860px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 520px) { .kpis { grid-template-columns: 1fr; } }
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    box-shadow: var(--shadow);
+  }
+  .kpi .lbl {
+    font-size: 11.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--ink-3);
+  }
+  .kpi .val {
+    font-size: 24px;
+    font-weight: 700;
+    margin-top: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+  .kpi .val.red { color: var(--red); }
+  .kpi .val.blue { color: var(--blue); }
+  .kpi .sub { font-size: 12.5px; color: var(--ink-2); margin-top: 2px; }
+
+  /* Layout */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1.55fr 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 980px) { .main-grid { grid-template-columns: 1fr; } }
+  .stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    min-width: 0;
+  }
+  .panel-head {
+    padding: 13px 16px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .panel-head h2 { margin: 0; font-size: 15.5px; font-weight: 700; }
+  .panel-body { padding: 14px 16px; }
+
+  /* Buttons & Inputs */
+  button, input, select, textarea {
+    font: inherit;
+    color: inherit;
+  }
+  .btn {
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--ink);
+    padding: 7px 12px;
+    border-radius: 7px;
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn:hover { border-color: var(--blue); color: var(--blue-dark); }
+  .btn.primary {
+    background: var(--blue);
+    border-color: var(--blue);
+    color: #fff;
+  }
+  .btn.primary:hover { background: var(--blue-dark); color: #fff; }
+  .btn.sm { padding: 4px 9px; font-size: 12px; }
+  .btn.danger:hover { border-color: var(--red); color: var(--red); }
+
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  @media (max-width: 520px) { .form-grid { grid-template-columns: 1fr; } }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field.full { grid-column: 1 / -1; }
+  .field label { font-size: 12px; font-weight: 600; color: var(--ink-2); }
+  .field input, .field select, textarea {
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    padding: 7px 10px;
+    background: #fff;
+    width: 100%;
+  }
+  .field input:focus, .field select:focus, textarea:focus {
+    outline: 2px solid var(--blue-soft);
+    border-color: var(--blue);
+  }
+
+  /* Table */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; min-width: 640px; }
+  th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th {
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--ink-3);
+    font-weight: 600;
+    background: var(--surface-2);
+  }
+  tr:last-child td { border-bottom: none; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+  .amt { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .muted { color: var(--ink-2); font-size: 12.5px; }
+
+  /* Status chips */
+  .chip {
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .chip.PENDING { background: var(--blue-soft); color: var(--blue-dark); }
+  .chip.PROMISED { background: var(--amber-soft); color: var(--amber); }
+  .chip.PAID { background: var(--green-soft); color: var(--green); }
+  .chip.DISPUTED { background: #eceef1; color: var(--ink-2); }
+  .chip.ESCALATED { background: var(--red-soft); color: var(--red); }
+
+  .actions-cell { display: flex; flex-wrap: wrap; gap: 5px; }
+  .promise-pop {
+    margin-top: 6px;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .promise-pop input[type="date"] { padding: 4px 7px; font-size: 12px; width: auto; }
+
+  /* Reminder cards */
+  .rem-list { display: flex; flex-direction: column; gap: 12px; }
+  .rem-card {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px;
+    background: var(--surface-2);
+  }
+  .rem-top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .rem-card textarea { min-height: 70px; resize: vertical; margin-bottom: 8px; font-size: 13px; }
+  .rem-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  /* CSV results */
+  .csv-result {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    font-size: 12.5px;
+    display: none;
+  }
+  .csv-result.show { display: block; }
+  .csv-result ul { margin: 6px 0 0; padding-left: 18px; }
+  .empty { color: var(--ink-3); font-size: 13px; padding: 12px 0; text-align: center; }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span>PayChase</span>
+      <span class="badge">MVP Dashboard · Dry-Run Mode</span>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <button class="btn" id="btn-refresh">Refresh All</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- KPIs -->
+    <section class="kpis" aria-label="Dashboard summary">
+      <div class="kpi">
+        <div class="lbl">Total Pending</div>
+        <div class="val blue" id="kpi-pending">—</div>
+        <div class="sub" id="kpi-pending-sub">Unpaid invoices</div>
+      </div>
+      <div class="kpi">
+        <div class="lbl">Overdue</div>
+        <div class="val red" id="kpi-overdue">—</div>
+        <div class="sub" id="kpi-overdue-sub">0 invoices past due</div>
+      </div>
+      <div class="kpi">
+        <div class="lbl">Promised / Disputed</div>
+        <div class="val" id="kpi-promised-disputed">—</div>
+        <div class="sub" id="kpi-pd-sub">—</div>
+      </div>
+      <div class="kpi">
+        <div class="lbl">Paid / Escalated</div>
+        <div class="val" id="kpi-paid-escalated">—</div>
+        <div class="sub" id="kpi-pe-sub">—</div>
+      </div>
+    </section>
+
+    <div class="main-grid">
+      <!-- Left column: Invoices + Reminder Queue -->
+      <div class="stack">
+        <section class="panel" aria-label="Invoices">
+          <div class="panel-head">
+            <h2>Invoices</h2>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <select id="filter-status" aria-label="Filter by status" style="padding:5px 8px;border:1px solid var(--line);border-radius:7px;font-size:12.5px;">
+                <option value="">All statuses</option>
+                <option value="PENDING">PENDING</option>
+                <option value="PROMISED">PROMISED</option>
+                <option value="PAID">PAID</option>
+                <option value="DISPUTED">DISPUTED</option>
+                <option value="ESCALATED">ESCALATED</option>
+              </select>
+              <label style="font-size:12.5px;display:flex;align-items:center;gap:4px;">
+                <input type="checkbox" id="filter-overdue" /> Overdue only
+              </label>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Invoice</th>
+                  <th>Customer</th>
+                  <th>Amount</th>
+                  <th>Due Date</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="invoice-tbody">
+                <tr><td colspan="6" class="empty">Loading invoices…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel" aria-label="Reminder approval queue">
+          <div class="panel-head">
+            <h2>Reminder Approval Queue</h2>
+            <button class="btn primary" id="btn-generate">Generate Today's Reminders</button>
+          </div>
+          <div class="panel-body">
+            <div id="reminder-list" class="rem-list">
+              <div class="empty">Loading queue…</div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right column: Add Customer, Add Invoice, CSV Import -->
+      <div class="stack">
+        <section class="panel" aria-label="Add customer">
+          <div class="panel-head"><h2>Add Customer</h2></div>
+          <div class="panel-body">
+            <form id="form-customer" class="form-grid">
+              <div class="field full">
+                <label for="cust-name">Business / Customer Name</label>
+                <input id="cust-name" required placeholder="e.g. Sharma Traders" />
+              </div>
+              <div class="field full">
+                <label for="cust-phone">WhatsApp Mobile (10-digit or +91)</label>
+                <input id="cust-phone" required placeholder="e.g. 9876543210" />
+              </div>
+              <div class="field full">
+                <button type="submit" class="btn primary">Add Customer</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <section class="panel" aria-label="Add invoice">
+          <div class="panel-head"><h2>Add Invoice</h2></div>
+          <div class="panel-body">
+            <form id="form-invoice" class="form-grid">
+              <div class="field full">
+                <label for="inv-customer">Customer</label>
+                <select id="inv-customer" required>
+                  <option value="">Select customer…</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="inv-no">Invoice No</label>
+                <input id="inv-no" required placeholder="INV-1050" />
+              </div>
+              <div class="field">
+                <label for="inv-amount">Amount (INR)</label>
+                <input id="inv-amount" type="number" step="0.01" min="1" required placeholder="25000" />
+              </div>
+              <div class="field full">
+                <label for="inv-due">Due Date</label>
+                <input id="inv-due" type="date" required />
+              </div>
+              <div class="field full">
+                <button type="submit" class="btn primary">Add Invoice</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <section class="panel" aria-label="CSV import">
+          <div class="panel-head"><h2>Import Invoices (CSV)</h2></div>
+          <div class="panel-body">
+            <p class="muted" style="margin-top:0;">
+              Required columns: <span class="mono">invoice_no,customer_name,phone,amount,due_date</span>
+            </p>
+            <form id="form-csv" style="display:flex;flex-direction:column;gap:10px;">
+              <input id="csv-file" type="file" accept=".csv,text/csv" required />
+              <button type="submit" class="btn">Upload &amp; Import CSV</button>
+            </form>
+            <div id="csv-result" class="csv-result"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const inr = (n) => "₹" + Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+
+  let toastTimer = null;
+  function showToast(msg, isError = false) {
+    const el = $("toast");
+    el.textContent = msg;
+    el.className = "toast show" + (isError ? " error" : "");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.className = "toast"; }, 3600);
+  }
+
+  async function api(url, opts = {}) {
+    const res = await fetch(url, opts);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const detail = typeof data.detail === "string"
+        ? data.detail
+        : Array.isArray(data.detail)
+          ? data.detail.map((d) => d.msg || JSON.stringify(d)).join("; ")
+          : `Request failed (${res.status})`;
+      throw new Error(detail);
+    }
+    return data;
+  }
+
+  function escapeHtml(str) {
+    return String(str ?? "")
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;");
+  }
+
+  async function loadSummary() {
+    const s = await api("/dashboard/summary");
+    const c = s.counts_by_status || {};
+    $("kpi-pending").textContent = inr(s.total_pending_amount);
+    $("kpi-pending-sub").textContent = `${c.PENDING || 0} pending`;
+    $("kpi-overdue").textContent = inr(s.overdue_amount);
+    $("kpi-overdue-sub").textContent = `${s.overdue_count || 0} unpaid past due`;
+    $("kpi-promised-disputed").textContent = `${c.PROMISED || 0} / ${c.DISPUTED || 0}`;
+    $("kpi-pd-sub").textContent = `Promised (${c.PROMISED || 0}) · Disputed (${c.DISPUTED || 0})`;
+    $("kpi-paid-escalated").textContent = `${c.PAID || 0} / ${c.ESCALATED || 0}`;
+    $("kpi-pe-sub").textContent = `Paid (${c.PAID || 0}) · Escalated (${c.ESCALATED || 0})`;
+  }
+
+  async function loadCustomers() {
+    const list = await api("/customers");
+    const sel = $("inv-customer");
+    const prev = sel.value;
+    sel.innerHTML = '<option value="">Select customer…</option>';
+    list.forEach((c) => {
+      const opt = document.createElement("option");
+      opt.value = c.id;
+      opt.textContent = `${c.name} (${c.phone})`;
+      sel.appendChild(opt);
+    });
+    if (prev) sel.value = prev;
+  }
+
+  async function loadInvoices() {
+    const params = new URLSearchParams();
+    const st = $("filter-status").value;
+    if (st) params.set("status", st);
+    if ($("filter-overdue").checked) params.set("overdue_only", "true");
+    const qs = params.toString() ? `?${params.toString()}` : "";
+    const rows = await api(`/invoices${qs}`);
+    const tbody = $("invoice-tbody");
+
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="empty">No invoices match the current filter.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = "";
+    rows.forEach((inv) => {
+      const tr = document.createElement("tr");
+      const promiseNote = inv.promised_date ? `<div class="muted">Promised: ${escapeHtml(inv.promised_date)}</div>` : "";
+      tr.innerHTML = `
+        <td class="mono">${escapeHtml(inv.invoice_no)}</td>
+        <td>
+          <div>${escapeHtml(inv.customer_name || "")}</div>
+          <div class="muted mono">${escapeHtml(inv.customer_phone || "")}</div>
+        </td>
+        <td class="amt">${inr(inv.amount)}</td>
+        <td>${escapeHtml(inv.due_date)}${promiseNote}</td>
+        <td><span class="chip ${escapeHtml(inv.status)}">${escapeHtml(inv.status)}</span></td>
+        <td>
+          <div class="actions-cell">
+            <button class="btn sm" data-act="PAID">Mark Paid</button>
+            <button class="btn sm" data-act="PROMISE_OPEN">Promise</button>
+            <button class="btn sm" data-act="DISPUTED">Dispute</button>
+            <button class="btn sm danger" data-act="ESCALATED">Escalate</button>
+          </div>
+          <div class="promise-pop" style="display:none;">
+            <input type="date" class="promise-date-input" />
+            <button class="btn sm primary" data-act="PROMISE_SAVE">Save</button>
+            <button class="btn sm" data-act="PROMISE_CANCEL">Cancel</button>
+          </div>
+        </td>
+      `;
+
+      const pop = tr.querySelector(".promise-pop");
+      const dateInput = tr.querySelector(".promise-date-input");
+      if (inv.promised_date) dateInput.value = inv.promised_date;
+
+      tr.querySelector('[data-act="PAID"]').addEventListener("click", () => updateStatus(inv.id, "PAID"));
+      tr.querySelector('[data-act="DISPUTED"]').addEventListener("click", () => updateStatus(inv.id, "DISPUTED"));
+      tr.querySelector('[data-act="ESCALATED"]').addEventListener("click", () => updateStatus(inv.id, "ESCALATED"));
+      tr.querySelector('[data-act="PROMISE_OPEN"]').addEventListener("click", () => {
+        pop.style.display = pop.style.display === "none" ? "flex" : "none";
+      });
+      tr.querySelector('[data-act="PROMISE_CANCEL"]').addEventListener("click", () => {
+        pop.style.display = "none";
+      });
+      tr.querySelector('[data-act="PROMISE_SAVE"]').addEventListener("click", () => {
+        if (!dateInput.value) {
+          showToast("Pick a promised date first", true);
+          return;
+        }
+        updateStatus(inv.id, "PROMISED", dateInput.value);
+      });
+
+      tbody.appendChild(tr);
+    });
+  }
+
+  async function updateStatus(invoiceId, status, promisedDate = null) {
+    try {
+      const payload = { status };
+      if (promisedDate) payload.promised_date = promisedDate;
+      await api(`/invoices/${invoiceId}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      showToast(`Invoice updated to ${status}`);
+      await Promise.all([loadSummary(), loadInvoices()]);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  async function loadReminders() {
+    const items = await api("/reminders?state=PENDING_APPROVAL");
+    const list = $("reminder-list");
+    if (!items.length) {
+      list.innerHTML = '<div class="empty">No reminders pending approval.</div>';
+      return;
+    }
+
+    list.innerHTML = "";
+    items.forEach((r) => {
+      const card = document.createElement("div");
+      card.className = "rem-card";
+      card.innerHTML = `
+        <div class="rem-top">
+          <div>
+            <strong>${escapeHtml(r.customer_name || "")}</strong>
+            <span class="muted mono"> · ${escapeHtml(r.invoice_no || "")} · ${inr(r.amount)}</span>
+          </div>
+          <span class="chip PENDING">${escapeHtml(r.tone)}</span>
+        </div>
+        <textarea aria-label="Reminder message">${escapeHtml(r.message)}</textarea>
+        <div class="rem-btns">
+          <button class="btn sm primary" data-rem="approve">Approve (Dry-Run)</button>
+          <button class="btn sm" data-rem="save">Save Edit</button>
+          <button class="btn sm danger" data-rem="skip">Skip</button>
+        </div>
+      `;
+
+      const textarea = card.querySelector("textarea");
+      let savedText = r.message;
+
+      card.querySelector('[data-rem="save"]').addEventListener("click", async () => {
+        try {
+          const updated = await api(`/reminders/${r.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ message: textarea.value }),
+          });
+          savedText = updated.message;
+          showToast("Reminder message saved");
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+
+      card.querySelector('[data-rem="approve"]').addEventListener("click", async () => {
+        try {
+          if (textarea.value.trim() !== savedText.trim()) {
+            await api(`/reminders/${r.id}`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ message: textarea.value }),
+            });
+          }
+          await api(`/reminders/${r.id}/approve`, { method: "POST" });
+          showToast(`Approved (dry-run) reminder for ${r.invoice_no}`);
+          await Promise.all([loadReminders(), loadInvoices()]);
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+
+      card.querySelector('[data-rem="skip"]').addEventListener("click", async () => {
+        try {
+          await api(`/reminders/${r.id}/skip`, { method: "POST" });
+          showToast(`Skipped reminder for ${r.invoice_no}`);
+          await loadReminders();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+
+      list.appendChild(card);
+    });
+  }
+
+  async function refreshAll() {
+    try {
+      await Promise.all([loadSummary(), loadCustomers(), loadInvoices(), loadReminders()]);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  $("btn-refresh").addEventListener("click", refreshAll);
+  $("filter-status").addEventListener("change", () => loadInvoices().catch((e) => showToast(e.message, true)));
+  $("filter-overdue").addEventListener("change", () => loadInvoices().catch((e) => showToast(e.message, true)));
+
+  $("btn-generate").addEventListener("click", async () => {
+    try {
+      const res = await api("/reminders/generate", { method: "POST" });
+      showToast(`Generated ${res.generated_count} reminder(s) (skipped dedup: ${res.skipped_dedup_count})`);
+      await loadReminders();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  $("form-customer").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const c = await api("/customers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: $("cust-name").value,
+          phone: $("cust-phone").value,
+        }),
+      });
+      e.target.reset();
+      showToast(`Added customer ${c.name}`);
+      await loadCustomers();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  $("form-invoice").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const inv = await api("/invoices", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customer_id: Number($("inv-customer").value),
+          invoice_no: $("inv-no").value,
+          amount: Number($("inv-amount").value),
+          due_date: $("inv-due").value,
+        }),
+      });
+      e.target.reset();
+      showToast(`Added invoice ${inv.invoice_no}`);
+      await Promise.all([loadSummary(), loadInvoices()]);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  $("form-csv").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const fileInput = $("csv-file");
+    if (!fileInput.files.length) return;
+    const fd = new FormData();
+    fd.append("file", fileInput.files[0]);
+    try {
+      const res = await api("/invoices/import-csv", { method: "POST", body: fd });
+      const box = $("csv-result");
+      let html = `<strong>Import summary:</strong> ${res.imported_count} imported, ${res.skipped_count} skipped, ${res.error_count} error(s).`;
+      if (res.skipped.length) {
+        html += "<ul>" + res.skipped.map((s) => `<li>Row ${s.row} (${escapeHtml(s.invoice_no)}): ${escapeHtml(s.reason)}</li>`).join("") + "</ul>";
+      }
+      if (res.errors.length) {
+        html += "<ul>" + res.errors.map((err) => `<li>Row ${err.row}: ${escapeHtml(err.errors.join(", "))}</li>`).join("") + "</ul>";
+      }
+      box.innerHTML = html;
+      box.className = "csv-result show";
+      e.target.reset();
+      await Promise.all([loadSummary(), loadCustomers(), loadInvoices()]);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  refreshAll();
+})();
+</script>
+</body>
+</html>
