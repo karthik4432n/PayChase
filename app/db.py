@@ -68,11 +68,13 @@ def resolve_db_path(db_path: Path | str | None = None) -> Path:
 
 
 def get_connection(db_path: Path | str | None = None) -> sqlite3.Connection:
-    """Open a SQLite connection with foreign keys enabled and Row factory."""
+    """Open a SQLite connection with foreign keys, WAL mode, and busy timeout."""
     path = resolve_db_path(db_path)
-    conn = sqlite3.connect(path)
+    conn = sqlite3.connect(path, timeout=5.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")
+    conn.execute("PRAGMA busy_timeout = 5000;")
+    conn.execute("PRAGMA journal_mode = WAL;")
     return conn
 
 

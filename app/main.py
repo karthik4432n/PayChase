@@ -43,6 +43,7 @@ from app.schemas import (
 )
 
 REQUIRED_CSV_COLUMNS = ("invoice_no", "customer_name", "phone", "amount", "due_date")
+MAX_CSV_BYTES = 5 * 1024 * 1024  # 5 MB upload cap
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 DASHBOARD_HTML = STATIC_DIR / "dashboard.html"
 LOGIN_HTML = STATIC_DIR / "login.html"
@@ -237,7 +238,7 @@ def list_invoices(
     if status_filter:
         if status_filter not in VALID_STATUSES:
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=422,
                 detail=f"Invalid status filter. Must be one of: {', '.join(VALID_STATUSES)}",
             )
         clauses.append("i.status = ?")
@@ -296,19 +297,24 @@ def update_invoice_status(invoice_id: int, payload: InvoiceStatusUpdate):
 @app.post("/invoices/import-csv", dependencies=[Depends(require_auth)])
 async def import_invoices_csv(file: UploadFile = File(...)):
     """Import invoices from CSV, returning imported, skipped duplicates, and row-level errors."""
-    raw_bytes = await file.read()
+    raw_bytes = await file.read(MAX_CSV_BYTES + 1)
+    if len(raw_bytes) > MAX_CSV_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail="CSV file exceeds 5 MB limit",
+        )
     try:
         text = raw_bytes.decode("utf-8-sig")
     except UnicodeDecodeError:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             detail="CSV file must be UTF-8 encoded",
         )
 
     reader = csv.DictReader(io.StringIO(text))
     if not reader.fieldnames:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             detail="CSV file is empty or missing header row",
         )
 
@@ -316,7 +322,7 @@ async def import_invoices_csv(file: UploadFile = File(...)):
     missing = [col for col in REQUIRED_CSV_COLUMNS if col not in normalized_headers]
     if missing:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             detail=f"Missing required CSV columns: {', '.join(missing)}",
         )
 
@@ -559,7 +565,7 @@ def list_reminders(state: str | None = Query(default=None)):
     """List reminders, optionally filtered by state."""
     if state is not None and state not in VALID_REMINDER_STATES:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             detail=f"Invalid reminder state. Must be one of: {', '.join(VALID_REMINDER_STATES)}",
         )
     where_sql = "WHERE r.state = ?" if state else ""
@@ -799,7 +805,7 @@ def list_messages(
     if direction:
         if direction not in ("INBOUND", "OUTBOUND"):
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=422,
                 detail="direction must be INBOUND or OUTBOUND",
             )
         clauses.append("m.direction = ?")
