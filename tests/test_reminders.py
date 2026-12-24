@@ -125,6 +125,7 @@ class TestRemindersQueue(unittest.TestCase):
         by_inv = {r["invoice_no"]: r for r in items}
         r1 = by_inv["INV-5001"]
         r2 = by_inv["INV-5002"]
+        self.assertEqual(r1["customer_phone"], "+919812345678")
 
         # Edit message
         edited = self.client.patch(
